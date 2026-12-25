@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>生活費の分析</title>
+  <!-- このファイルは誰でも見られる場所に置く。金額・名前・記録用 Bot の URL は書かない（置いてよいのは LIFF ID と集計用 API の URL だけ） -->
+  <style>
+    :root { color-scheme: light; --bg: #f3f5f3; --card: #fff; --ink: #191919; --sub: #5f6661; --line: #e3e7e4; --brand: #204f3b; }
+    @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #111412; --card: #191919; --ink: #efefef; --sub: #a3aaa5; --line: #2d322f; --brand: #2f6f54; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+    main { max-width: 390px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    h1 { font-size: 17px; margin: 0 0 8px; }
+    #msg { font-size: 20px; font-weight: 700; margin: 0; }
+    #detail { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
+    button { width: 100%; min-height: 44px; margin-top: 16px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>生活費の分析（試作）</h1>
+    <p id="msg" role="status">確認しています…</p>
+    <p id="detail"></p>
+    <button id="retry" hidden>もう一度ためす</button>
+  </main>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script>
+    const LIFF_ID = '';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxJ5Fm2IrqkfbpV7XUe41WAu6bgY77kjN4XpHKSnG5_I3gUd3rh9IcZ2OBSzIrztzBdBw/exec';
+
+    const REASONS = {
+      login: ['本人確認ができませんでした', 'いったん閉じて、LINE からもう一度開いてください'],
+      not_member: ['この画面は見られません', '登録された2人だけが見られます'],
+      error: ['うまく読み込めませんでした', '少し待ってから、もう一度ためしてください']
+    };
+    const $ = id => document.getElementById(id);
+    function show(msg, detail, retry) { $('msg').textContent = msg; $('detail').textContent = detail || ''; $('retry').hidden = !retry; }
+
+    async function main() {
+      show('確認しています…');
+      if (!LIFF_ID || !API_URL) return show('準備中です');
+      let step = 'LINE の準備';
+      const t0 = performance.now();
+      try {
+        await liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true });
+        const t1 = performance.now();
+        step = '本人確認';
+        const idToken = liff.getIDToken();
+        if (!idToken) return show(...REASONS.login, true);
+        // 見出し（Content-Type）を付けない＝GAS が受けられない事前確認（preflight）を起こさないため
+        const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ idToken }) });
+        const r = await res.json();
+        const sec = ms => (ms / 1000).toFixed(1) + '秒';
+        const time = 'LINE の準備 ' + sec(t1 - t0) + '・確認 ' + sec(performance.now() - t1);
+        if (!r.ok) return show(...(REASONS[r.reason] || REASONS.error), true);
+        show(r.name + 'さん、確認できました', (r.sheet ? 'シートも読めました' : 'シートは読めませんでした') + '（' + time + '）');
+      } catch (err) {
+        show(REASONS.error[0], step + 'で止まりました（' + ((err && (err.code || err.name)) || '不明') + '）', true);
+      }
+    }
+    $('retry').addEventListener('click', () => location.reload());
+    main();
+  </script>
+</body>
+</html>
