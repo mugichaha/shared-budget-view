@@ -5,63 +5,256 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>生活費の分析</title>
-  <!-- このファイルは誰でも見られる場所に置く。金額・名前・記録用 Bot の URL は書かない（置いてよいのは LIFF ID と集計用 API の URL だけ） -->
+  <!-- このファイルは誰でも見られる場所に置く。金額・人の名前・記録用 Bot の URL は書かない（置いてよいのは LIFF ID と集計用 API の URL だけ。名前は本人確認のあとに API から届く） -->
   <style>
-    :root { color-scheme: light; --bg: #f3f5f3; --card: #fff; --ink: #191919; --sub: #5f6661; --line: #e3e7e4; --brand: #204f3b; }
-    @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #111412; --card: #191919; --ink: #efefef; --sub: #a3aaa5; --line: #2d322f; --brand: #2f6f54; } }
+    :root { color-scheme: light; --bg: #f3f5f3; --card: #fff; --ink: #191919; --sub: #5f6661; --line: #e3e7e4; --bar: #1f8a55; --track: #d9ebe1; --brand: #204f3b; --warn: #8a5000; --warnbg: #fff3dc; }
+    @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --bg: #111412; --card: #191919; --ink: #efefef; --sub: #a3aaa5; --line: #2d322f; --bar: #2fa56a; --track: #21382c; --brand: #2f6f54; --warn: #f0b450; --warnbg: #33270f; } }
     * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px 16px; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
-    main { max-width: 390px; margin: 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
-    h1 { font-size: 17px; margin: 0 0 8px; }
-    #msg { font-size: 20px; font-weight: 700; margin: 0; }
-    #detail { font-size: 13px; color: var(--sub); margin: 8px 0 0; }
-    button { width: 100%; min-height: 44px; margin-top: 16px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; font-weight: 600; }
+    body { margin: 0; padding: 12px 12px 32px; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+    main { max-width: 480px; margin: 0 auto; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+    .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .month h1 { font-size: 17px; margin: 0; }
+    .month button { border: 0; background: none; color: var(--sub); font-size: 22px; min-width: 44px; min-height: 44px; }
+    .month button:disabled { opacity: .3; cursor: default; }
+    .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--line); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+    .seg button { border: 0; background: none; min-height: 42px; border-radius: 8px; }
+    .seg button[aria-pressed=true] { background: var(--brand); color: #fff; font-weight: 600; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    h2 small { font-weight: 400; color: var(--sub); font-size: 12px; margin-left: 6px; }
+    .lab { color: var(--sub); font-size: 13px; }
+    .hero { font-size: 44px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+    .meter { height: 10px; border-radius: 5px; background: var(--track); margin: 12px 0 8px; overflow: hidden; }
+    .meter i { display: block; height: 100%; background: var(--bar); border-radius: 5px; }
+    .row2 { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; font-size: 13px; color: var(--sub); }
+    .warn { display: inline-block; background: var(--warnbg); color: var(--warn); border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 600; margin-top: 10px; }
+    .note { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
+    #status { margin: 0 4px 8px; }
+    .find { margin: 0; padding: 0; list-style: none; }
+    .find li { padding: 8px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+    .find li:first-child { border: 0; padding-top: 0; }
+    .find li:last-child { padding-bottom: 0; }
+    .b { display: block; width: 100%; min-height: 44px; border: 0; background: none; text-align: left; padding: 7px 0; }
+    .t { display: flex; justify-content: space-between; gap: 12px; }
+    .t > span:first-child, .d span:first-child { min-width: 0; overflow-wrap: anywhere; }
+    .t > span:last-child, .d span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .t > span:last-child { font-weight: 600; }
+    .t em { font-style: normal; color: var(--sub); font-size: 12px; margin-left: 6px; }
+    .g { display: block; height: 10px; margin-top: 4px; }
+    .g i { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 2px; }
+    .d { margin: 2px 0 8px; padding: 4px 10px; background: var(--bg); border-radius: 8px; font-size: 13px; }
+    .d div { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+    .wk { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .wk .c { height: 150px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); }
+    .wk .c i { display: block; width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; margin-top: 4px; }
+    .wk .x { color: var(--sub); margin-top: 4px; }
+    .msg { font-size: 18px; font-weight: 700; margin: 0; }
+    .main { width: 100%; min-height: 44px; margin-top: 16px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font-weight: 600; }
+    .bone { height: 14px; border-radius: 7px; background: var(--line); margin: 12px 0; }
+    .old { opacity: .45; }
+    footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; color: var(--sub); margin: 16px 4px 0; }
+    footer button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 8px; min-height: 44px; padding: 0 16px; font-size: 13px; white-space: nowrap; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <h1>生活費の分析（試作）</h1>
-    <p id="msg" role="status">確認しています…</p>
-    <p id="detail"></p>
-    <button id="retry" hidden>もう一度ためす</button>
+    <div class="month"><button id="prev" aria-label="前の月" disabled>‹</button><h1 id="title">生活費の分析</h1><button id="next" aria-label="次の月" disabled>›</button></div>
+    <div id="seg" class="seg" role="group" aria-label="だれが払った分を見るか" hidden></div>
+    <p id="status" class="note" role="status">読み込んでいます…</p>
+    <div id="view" aria-busy="true"><section class="card"><div class="bone" style="width:40%"></div><div class="bone" style="width:65%;height:40px"></div><div class="bone"></div></section><section class="card"><div class="bone" style="width:30%"></div><div class="bone"></div><div class="bone" style="width:80%"></div></section></div>
+    <footer id="foot" hidden><span id="asof"></span><button id="reload">最新にする</button></footer>
   </main>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script>
     const LIFF_ID = '2013441868-JKN3ihzT';
     const API_URL = 'https://script.google.com/macros/s/AKfycbxJ5Fm2IrqkfbpV7XUe41WAu6bgY77kjN4XpHKSnG5_I3gUd3rh9IcZ2OBSzIrztzBdBw/exec';
-
+    const ALL = '全体', TOP_STORES = 5, TIMEOUT_MS = 30000, STALE_MS = 10 * 60 * 1000;
     const REASONS = {
-      login: ['本人確認ができませんでした', 'いったん閉じて、LINE からもう一度開いてください'],
+      login: ['本人確認の期限が切れました', 'この画面を閉じて、LINE のトークにあるリンクから開き直してください'],
       not_member: ['この画面は見られません', '登録された2人だけが見られます'],
       error: ['うまく読み込めませんでした', '少し待ってから、もう一度ためしてください']
     };
-    const $ = id => document.getElementById(id);
-    function show(msg, detail, retry) { $('msg').textContent = msg; $('detail').textContent = detail || ''; $('retry').hidden = !retry; }
 
-    async function main() {
-      show('確認しています…');
-      if (!LIFF_ID || !API_URL) return show('準備中です');
-      let step = 'LINE の準備';
-      const t0 = performance.now();
+    const $ = id => document.getElementById(id);
+    // 店名などは必ず文字として入れる（HTML として解釈させない）
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const yen = n => (n < 0 ? '-' : '') + '¥' + Math.abs(Math.round(n)).toLocaleString('ja-JP');
+    const man = n => n % 10000 === 0 ? n / 10000 + '万円' : n.toLocaleString('ja-JP') + '円';
+    const pct = (a, b) => (b > 0 ? Math.round(a / b * 100) : 0) + '%';
+    const md = date => Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10));
+
+    const cache = new Map();   // 月 → 届いた集計（画面を開いている間だけ・端末には保存しない）
+    let shown = null, who = ALL, turn = 0;
+
+    // ── 読み込み ──
+    async function ask(month) {
+      const stop = new AbortController(), timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
       try {
-        await liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true });
-        const t1 = performance.now();
-        step = '本人確認';
         const idToken = liff.getIDToken();
-        if (!idToken) return show(...REASONS.login, true);
+        if (!idToken) return { ok: false, reason: 'login' };
         // 見出し（Content-Type）を付けない＝GAS が受けられない事前確認（preflight）を起こさないため
-        const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ idToken }) });
-        const r = await res.json();
-        const sec = ms => (ms / 1000).toFixed(1) + '秒';
-        const time = 'LINE の準備 ' + sec(t1 - t0) + '・確認 ' + sec(performance.now() - t1);
-        if (!r.ok) return show(...(REASONS[r.reason] || REASONS.error), true);
-        show(r.name + 'さん、確認できました', (r.sheet ? 'シートも読めました' : 'シートは読めませんでした') + '（' + time + '）');
-      } catch (err) {
-        show(REASONS.error[0], step + 'で止まりました（' + ((err && (err.code || err.name)) || '不明') + '）', true);
-      }
+        const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ idToken, month }), signal: stop.signal });
+        return await res.json();
+      } catch (err) { return { ok: false, reason: 'error' }; } finally { clearTimeout(timer); }
     }
-    $('retry').addEventListener('click', () => location.reload());
-    main();
+
+    // month が空なら今月。fresh＝手元にあっても取り直す
+    async function openMonth(month, fresh) {
+      const mine = ++turn;   // 続けて押されたら、最後に押した月だけを出す
+      if (!fresh && cache.has(month) && Date.now() - cache.get(month).at < STALE_MS) return show(cache.get(month));
+      $('view').classList.toggle('old', !!shown); $('view').setAttribute('aria-busy', 'true');
+      $('status').textContent = '読み込んでいます…'; $('status').hidden = false; $('reload').disabled = true;
+      const r = await ask(month);
+      if (mine !== turn) return;
+      if (r.ok) {
+        if (fresh) cache.clear();
+        r.at = new Date(); cache.set(r.month, r);
+        try { return show(r); }   // API と画面の版がずれて形が合わないときに、読み込み中のまま固まらせない
+        catch (err) { return fail(REASONS.error[0], REASONS.error[1], ['もう一度ためす', () => location.reload()]); }
+      }
+      const reason = REASONS[r.reason] || REASONS.error;
+      if (shown && r.reason === 'error') {   // 通信の失敗だけなら、出ている数字は残す（いつの時点かは下に出ている）。期限切れは何時間も前の画面のことがあるので消す
+        settle(); $('status').textContent = reason[0] + '。' + reason[1]; $('status').hidden = false; return;
+      }
+      fail(reason[0], reason[1], r.reason === 'login' ? relogin() : r.reason === 'not_member' ? null : ['もう一度ためす', () => openMonth(month, fresh)]);
+    }
+
+    // LINE の中では閉じて開き直す。ふつうのブラウザではログインし直す
+    function relogin() {
+      return liff.isInClient() ? ['閉じる', () => liff.closeWindow()] : ['ログインし直す', () => { liff.logout(); liff.login({ redirectUri: location.href }); }];
+    }
+
+    function settle() { $('view').classList.remove('old'); $('view').removeAttribute('aria-busy'); $('status').hidden = true; $('reload').disabled = false; }
+
+    function fail(title, detail, action) {
+      settle();
+      shown = null; cache.clear();
+      const c = el('section', 'card'); c.setAttribute('role', 'alert');
+      c.append(el('p', 'msg', title), el('p', 'note', detail));
+      if (action) { const b = el('button', 'main', action[0]); b.onclick = action[1]; c.append(b); }
+      $('seg').hidden = $('foot').hidden = true; $('prev').disabled = $('next').disabled = true;
+      $('view').replaceChildren(c);
+    }
+
+    // ── 表示 ──
+    function show(r) {
+      settle();
+      shown = r;
+      const names = Object.keys(r.views), i = r.months.indexOf(r.month);
+      if (names.indexOf(who) < 0) who = ALL;
+      $('title').textContent = Number(r.month.slice(0, 4)) + '年' + Number(r.month.slice(5, 7)) + '月';
+      $('prev').disabled = i <= 0; $('next').disabled = i >= r.months.length - 1;
+      $('seg').hidden = names.length < 2;
+      $('seg').replaceChildren(...names.map(n => {
+        const b = el('button', '', n); b.setAttribute('aria-pressed', String(n === who));
+        b.onclick = () => { who = n; for (const x of $('seg').children) x.setAttribute('aria-pressed', String(x === b)); draw(); };
+        return b;
+      }));
+      $('asof').textContent = (r.at.getMonth() + 1) + '/' + r.at.getDate() + ' ' + r.at.getHours() + ':' + String(r.at.getMinutes()).padStart(2, '0') + ' 時点の記録・' + r.name + 'さんで表示中';
+      $('foot').hidden = false;
+      draw();
+    }
+
+    function draw() {
+      const r = shown, v = r.views[who], cards = [who === ALL ? leftCard(r) : personCard(r, v)];
+      if (!v.count) cards.push(card('まだ記録がありません', '', el('p', 'note', 'LINE にレシートの写真か金額を送ると、ここに出ます')));
+      else {
+        cards.push(findCard(r, v), card('カテゴリ別', 'タップで内訳', bars(v.categories.map(x => Object.assign({ tag: pct(x.amount, v.spent) }, x)))), weekCard(r, v), storeCard(v));
+        if (v.food.length) cards.push(card('食材の中身', 'タップで内訳', bars(v.food)));
+        if (v.daily.length) cards.push(card('日用品の中身', 'タップで内訳', bars(v.daily)));
+        if (v.food.length || v.daily.length) cards.push(el('p', 'note', '「中身」はレシートの品目から集計しています（消費税と割引は割り振り）。1枚に食材と日用品が混ざることがあるため、カテゴリ別とは合計が少し違います。'));
+        if (v.food.concat(v.daily).some(x => x.name === '分類なし')) cards.push(el('p', 'note', '「分類なし」は、品目を読めなかった分や手入力の分です。'));
+      }
+      $('view').replaceChildren(...cards);
+    }
+
+    function card(title, small, ...body) {
+      const c = el('section', 'card'), h = el('h2', '', title);
+      if (small) h.append(el('small', '', small));
+      c.append(h, ...body); return c;
+    }
+
+    function leftCard(r) {
+      const c = el('section', 'card'), current = r.daysLeft > 0, over = r.remaining < 0;
+      c.append(el('div', 'lab', (current ? '今月' : Number(r.month.slice(5)) + '月') + 'の' + (over ? '超過' : '残り') + (current ? '（今日を入れてあと' + r.daysLeft + '日）' : '')), el('div', 'hero', yen(Math.abs(r.remaining))));
+      const m = el('div', 'meter'), i = el('i'), row = el('div', 'row2');
+      i.style.width = Math.max(0, Math.min(100, r.spent / r.limit * 100)) + '%'; m.append(i);
+      row.append(el('span', '', '使った ' + yen(r.spent) + '（' + pct(r.spent, r.limit) + '）'), el('span', '', '上限 ' + yen(r.limit)));
+      c.append(m, row);
+      if (r.topup > 0) c.append(el('p', 'note', '上限 = ' + man(r.base) + ' + 追加入金 ' + man(r.topup)));
+      if (r.extra > 0) c.append(el('p', 'note', 'このほかに別枠が ' + yen(r.extra) + '（この画面の集計には入っていません）'));
+      if (r.level) c.append(el('span', 'warn', '⚠ ' + (over ? '上限を超えています' : r.level === 100 ? '上限まで使い切りました' : '上限の80%を超えています')));
+      return c;
+    }
+
+    function personCard(r, v) {
+      const c = el('section', 'card'), rest = r.spent - Object.keys(r.views).filter(n => n !== ALL).reduce((t, n) => t + r.views[n].spent, 0);
+      c.append(el('div', 'lab', who + 'が払った生活費'), el('div', 'hero', yen(v.spent)), el('p', 'note', '全体 ' + yen(r.spent) + ' のうち ' + pct(v.spent, r.spent) + '・' + v.count + '回。個人の分は入っていません'));
+      if (rest > 0) c.append(el('p', 'note', '共同財布の現金などで払った ' + yen(rest) + ' は、全体にだけ入っています'));
+      return c;
+    }
+
+    function findCard(r, v) {
+      const f = v.findings, m = Number(r.month.slice(5)) + '/', u = el('ul', 'find');
+      u.append(el('li', '', '1回でいちばん大きかったのは ' + f.biggest.store + ' ' + yen(f.biggest.amount) + '（' + pct(f.biggest.amount, v.spent) + '）'));
+      u.append(el('li', '', 'いちばん使った週は ' + m + f.topWeek.from + (f.topWeek.to > f.topWeek.from ? '〜' + m + f.topWeek.to : '') + ' の ' + yen(f.topWeek.amount)));
+      if (f.snacks.amount > 0) u.append(el('li', '', '食材のうち、惣菜と菓子で ' + yen(f.snacks.amount) + '（' + pct(f.snacks.amount, f.snacks.food) + '）'));
+      return card(r.daysLeft > 0 ? '今月の気づき' : 'この月の気づき', '', u);
+    }
+
+    function weekCard(r, v) {
+      const max = Math.max(1, ...v.weeks.map(w => w.amount)), g = el('div', 'wk');
+      v.weeks.forEach(w => {
+        const col = el('div'), c = el('div', 'c', Math.round(w.amount).toLocaleString('ja-JP')), i = el('i');
+        i.style.height = Math.max(0, w.amount) / max * 115 + 'px'; c.append(i);
+        col.append(c, el('div', 'x', w.from + '日' + (w.to > w.from ? '〜' : ''))); g.append(col);
+      });
+      return card('週別', '月曜はじまり・円', g);
+    }
+
+    function storeCard(v) {
+      const rows = v.stores.slice(0, TOP_STORES).map(s => Object.assign({ tag: s.list.length + '回', dateOnly: true }, s)), rest = v.stores.slice(TOP_STORES);
+      // 「ほか」は棒を描かない（大きくなって上位の差が見えなくなる）
+      if (rest.length) rows.push({ name: 'ほか', tag: rest.length + 'か所', amount: rest.reduce((t, s) => t + s.amount, 0), noBar: true, list: rest.map(s => ({ store: s.name, amount: s.amount })) });
+      return card('お店別', (rest.length ? '上位' + TOP_STORES + 'つ・' : '') + 'タップで内訳', bars(rows));
+    }
+
+    function bars(rows) {
+      const box = el('div'), max = Math.max(1, ...rows.filter(o => !o.noBar).map(o => o.amount));
+      rows.forEach(o => {
+        const b = el('button', 'b'), t = el('span', 't'), n = el('span', '', o.name), d = el('div', 'd');
+        if (o.tag) n.append(el('em', '', o.tag));
+        t.append(n, el('span', '', yen(o.amount))); b.append(t);
+        if (!o.noBar) { const g = el('span', 'g'), i = el('i'); i.style.width = o.amount / max * 100 + '%'; g.append(i); b.append(g); }
+        o.list.forEach(x => {
+          const line = el('div');
+          line.append(el('span', '', o.dateOnly ? md(x.date) : (x.date ? md(x.date) + '　' : '') + x.store), el('span', '', yen(x.amount)));
+          d.append(line);
+        });
+        d.hidden = true; b.setAttribute('aria-expanded', 'false');
+        b.onclick = () => { d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); };
+        box.append(b, d);
+      });
+      return box;
+    }
+
+    // ── はじまり ──
+    const move = n => { const m = shown && shown.months[shown.months.indexOf(shown.month) + n]; if (m) openMonth(m); };
+    $('prev').onclick = () => move(-1);
+    $('next').onclick = () => move(1);
+    const renew = () => openMonth(shown.daysLeft > 0 ? '' : shown.month, true);   // 今月を見ていたなら、開き直した時点の「今月」を取る（月をまたいで先月の残りを出さない）
+    $('reload').onclick = renew;
+    // LINE は閉じた画面を12時間まで残して続きから開くことがある＝古い数字のままにならないよう、戻ってきたら取り直す
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && shown && Date.now() - shown.at > STALE_MS) renew(); });
+
+    (async () => {
+      try { await liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true }); }
+      catch (err) { return fail(REASONS.error[0], 'LINE の準備で止まりました（' + ((err && (err.code || err.name)) || '不明') + '）', ['もう一度ためす', () => location.reload()]); }
+      openMonth('');
+    })();
   </script>
 </body>
 </html>
